@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f0d0a">
+<meta name="description" content="أضف الشعار إلى صورك بنقرة واحدة واحفظها بجودتها الأصلية">
+<title>إضافة الشعار</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icon.png">
+<link rel="apple-touch-icon" href="./icon.png">
+<style>
+:root {
+  --bg: #0f0d0a;
+  --surface: #1a1712;
+  --surface-2: #231f18;
+  --line: #3a3226;
+  --gold: #c9a66b;
+  --gold-light: #e8d3a6;
+  --text: #f3ead8;
+  --muted: #a39680;
+  --radius: 18px;
+}
+* { box-sizing: border-box; }
+html, body { overflow-x: hidden; }
+img, canvas { max-width: 100%; }
+html { background: var(--bg); }
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  color: var(--text);
+  font-family: Tahoma, "Segoe UI", system-ui, sans-serif;
+  background:
+    radial-gradient(circle at 50% -10%, #3a2e1c 0%, transparent 55%),
+    var(--bg);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.top { text-align: center; padding: 36px 20px 8px; }
+.brand {
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 18px rgba(201, 166, 107, .25));
+}
+h1 { margin: 14px 0 6px; font-size: 26px; color: var(--gold-light); font-weight: 700; }
+.top p { margin: 0; color: var(--muted); font-size: 15px; }
+main {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: clamp(12px, 4vw, 18px) clamp(10px, 4vw, 16px) 40px;
+  display: grid;
+  gap: clamp(10px, 3vw, 16px);
+  min-width: 0;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: clamp(12px, 3.5vw, 18px);
+  min-width: 0;
+}
+.card[hidden] { display: none; }
+
+/* منطقة الرفع */
+#dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 44px 18px;
+  border: 2px dashed var(--gold);
+  border-radius: 14px;
+  background: var(--surface-2);
+  cursor: pointer;
+  text-align: center;
+  transition: background .2s, transform .2s;
+  outline: none;
+}
+#dropzone:hover, #dropzone:focus-visible, #dropzone.over {
+  background: #2c261c;
+  transform: translateY(-2px);
+}
+.drop-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  color: #1a1407;
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+  margin-bottom: 4px;
+}
+#dropzone strong { font-size: 19px; }
+.hint { color: var(--muted); font-size: 14px; }
+
+/* المعاينة */
+.preview {
+  display: grid;
+  place-items: center;
+  background: #0a0907;
+  border-radius: 14px;
+  padding: 10px;
+  overflow: hidden;
+}
+#canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(62vh, 62dvh);
+  width: auto;
+  height: auto;
+  border-radius: 10px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.move-mode #canvas { touch-action: none; cursor: move; }
+
+/* عناصر التحكم */
+.control { margin-top: 18px; }
+.label {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.row { display: flex; align-items: center; gap: 12px; }
+input[type="range"] { flex: 1; accent-color: var(--gold); }
+output {
+  min-width: 52px;
+  text-align: center;
+  color: var(--gold-light);
+  font-weight: 700;
+}
+.positions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 2vw, 10px);
+}
+.positions button {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 12px 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: clamp(13px, 3.6vw, 15px);
+}
+.positions button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold-light);
+  background: #302817;
+}
+.positions .move-btn { font-weight: 700; }
+#moveHint {
+  margin: 10px 0 0;
+  color: var(--gold-light);
+  font-size: 14px;
+  text-align: center;
+}
+#moveHint[hidden] { display: none; }
+
+/* الأزرار */
+.actions {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 20px;
+}
+button {
+  font: inherit;
+  font-size: clamp(14px, 3.8vw, 16px);
+  white-space: nowrap;
+  border: none;
+  border-radius: 12px;
+  padding: 14px 18px;
+  cursor: pointer;
+  transition: transform .15s, opacity .15s;
+}
+button:active { transform: scale(.98); }
+button:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+.primary {
+  font-weight: 700;
+  color: #1a1407;
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+}
+.ghost {
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+#toast {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #2c261c;
+  border: 1px solid var(--gold);
+  color: var(--text);
+  font-size: 14px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  max-width: calc(100% - 32px);
+  text-align: center;
+}
+#toast[hidden] { display: none; }
+
+@media (min-width: 600px) {
+  .positions { grid-template-columns: repeat(6, 1fr); }
+}
+@media (max-width: 480px) {
+  .actions { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 360px) {
+  .positions button { font-size: 12px; padding: 10px 4px; }
+}
+@media (min-width: 1024px) {
+  main { width: min(900px, 100%); }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <img src="./icon.png" alt="" class="brand">
+  <h1>إضافة الشعار</h1>
+  <p>أضف شعارك إلى أي صورة واحفظها بجودتها الأصلية</p>
+</header>
+
+<main>
+  <section id="picker" class="card">
+    <label id="dropzone" for="imageInput" tabindex="0">
+      <span class="drop-icon">+</span>
+      <strong>اختر صورة</strong>
+      <span class="hint">أو اسحبها إلى هنا · JPG و PNG و WEBP</span>
+    </label>
+    <input id="imageInput" type="file" accept="image/*" hidden>
+  </section>
+
+  <section id="editor" class="card" hidden>
+    <div class="preview">
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <div class="control">
+      <span class="label">حجم الشعار</span>
+      <div class="row">
+        <input id="sizeRange" type="range" min="10" max="40" value="22">
+        <output id="sizeValue">22%</output>
+      </div>
+    </div>
+
+    <div class="control">
+      <span class="label">موضع الشعار</span>
+      <div class="positions">
+        <button type="button" data-pos="tl" aria-pressed="false">أعلى يسار</button>
+        <button type="button" data-pos="tr" aria-pressed="false">أعلى يمين</button>
+        <button type="button" data-pos="c" aria-pressed="false">وسط</button>
+        <button type="button" data-pos="bl" aria-pressed="true">أسفل يسار</button>
+        <button type="button" data-pos="br" aria-pressed="false">أسفل يمين</button>
+        <button type="button" id="moveButton" class="move-btn" aria-pressed="false">تحرك</button>
+      </div>
+      <p id="moveHint" hidden>اسحب الشعار على الصورة إلى المكان الذي تريده</p>
+    </div>
+
+    <div class="actions">
+      <button id="downloadButton" class="primary" type="button">تحميل الصورة</button>
+      <button id="newButton" class="ghost" type="button">صورة أخرى</button>
+    </div>
+  </section>
+</main>
+
+<p id="toast" role="status" hidden></p>
+
+<script>
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+
+const els = {
+  picker: $("picker"),
+  editor: $("editor"),
+  dropzone: $("dropzone"),
+  input: $("imageInput"),
+  canvas: $("canvas"),
+  sizeRange: $("sizeRange"),
+  sizeValue: $("sizeValue"),
+  presets: document.querySelectorAll(".positions button[data-pos]"),
+  moveButton: $("moveButton"),
+  moveHint: $("moveHint"),
+  download: $("downloadButton"),
+  reset: $("newButton"),
+  toast: $("toast"),
+};
+
+const ctx = els.canvas.getContext("2d");
+
+/* الشعار */
+const logo = new Image();
+logo.src = "./icon.png";
+logo.decoding = "async";
+
+const logoReady = new Promise((resolve, reject) => {
+  if (logo.complete && logo.naturalWidth) {
+    resolve();
+  } else {
+    logo.onload = resolve;
+    logo.onerror = () => reject(new Error("تعذر تحميل icon.png"));
+  }
+});
+logoReady.catch(() => {});
+
+/*
+ * pos: مفتاح موضع جاهز (tl, tr, c, bl, br) أو "free" عند التحريك اليدوي
+ * nx, ny: موضع الزاوية العلوية للشعار كنسبة من الصورة (يُستخدم مع "free")
+ */
+const state = {
+  image: null,
+  name: "image",
+  pos: "bl",
+  size: 22,
+  nx: 0,
+  ny: 0,
+  move: false,
+};
+
+let dragging = false;
+let toastTimer = null;
+
+function showToast(message, duration = 3000) {
+  els.toast.textContent = message;
+  els.toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { els.toast.hidden = true; }, duration);
+}
+
+/* حساب أبعاد الشعار بالنسبة للصورة الحالية */
+function logoDimensions() {
+  const w = state.image.naturalWidth;
+  const lw = w * (state.size / 100);
+  const lh = lw * (logo.naturalHeight / logo.naturalWidth);
+  return { lw, lh };
+}
+
+/* الزاوية العلوية للموضع الجاهز */
+function presetTopLeft(pos, w, h, lw, lh) {
+  const m = Math.min(w, h) * 0.035;
+  const x = pos.endsWith("l") ? m
+          : pos.endsWith("r") ? w - lw - m
+          : (w - lw) / 2;
+  const y = pos.startsWith("t") ? m
+          : pos.startsWith("b") ? h - lh - m
+          : (h - lh) / 2;
+  return { x, y };
+}
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+
+/* تحويل موضع المؤشر إلى إحداثيات الصورة الأصلية */
+function pointerToImage(e) {
+  const r = els.canvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) * els.canvas.width / r.width,
+    y: (e.clientY - r.top) * els.canvas.height / r.height,
+  };
+}
+
+/* الرسم */
+function render() {
+  const img = state.image;
+  if (!img) return;
+
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const { lw, lh } = logoDimensions();
+
+  els.canvas.width = w;
+  els.canvas.height = h;
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, w, h);
+
+  let x, y;
+  if (state.pos === "free") {
+    x = clamp(state.nx * w, 0, w - lw);
+    y = clamp(state.ny * h, 0, h - lh);
+  } else {
+    ({ x, y } = presetTopLeft(state.pos, w, h, lw, lh));
+  }
+
+  ctx.drawImage(logo, x, y, lw, lh);
+}
+
+/* تحديث حالة الأزرار */
+function updateControls() {
+  els.presets.forEach((button) => {
+    const selected = !state.move && button.dataset.pos === state.pos;
+    button.setAttribute("aria-pressed", String(selected));
+  });
+  els.moveButton.setAttribute("aria-pressed", String(state.move));
+  els.editor.classList.toggle("move-mode", state.move);
+  els.moveHint.hidden = !state.move;
+}
+
+/* تحويل الموضع الحالي إلى موضع حر دون أن يتحرك الشعار */
+function freezeToFree() {
+  if (state.pos === "free") return;
+  const w = state.image.naturalWidth;
+  const h = state.image.naturalHeight;
+  const { lw, lh } = logoDimensions();
+  const p = presetTopLeft(state.pos, w, h, lw, lh);
+  state.nx = p.x / w;
+  state.ny = p.y / h;
+  state.pos = "free";
+}
+
+/* تحريك الشعار إلى موضع المؤشر (مركز الشعار تحت المؤشر) */
+function moveLogoTo(e) {
+  const p = pointerToImage(e);
+  const w = state.image.naturalWidth;
+  const h = state.image.naturalHeight;
+  const { lw, lh } = logoDimensions();
+
+  state.pos = "free";
+  state.nx = clamp((p.x - lw / 2) / w, 0, (w - lw) / w);
+  state.ny = clamp((p.y - lh / 2) / h, 0, (h - lh) / h);
+  render();
+}
+
+/* تحميل الصورة */
+async function loadFile(file) {
+  if (!file || !file.type.startsWith("image/")) {
+    showToast("اختر ملف صورة صالحاً");
+    return;
+  }
+
+  try {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.decoding = "async";
+
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = url;
+    });
+
+    URL.revokeObjectURL(url);
+    await logoReady;
+
+    state.image = img;
+    state.name = file.name.replace(/\.[^/.]+$/, "") || "image";
+    state.pos = "bl";
+    freezeToFree();
+    state.move = true;
+
+    els.picker.hidden = true;
+    els.editor.hidden = false;
+    updateControls();
+    render();
+  } catch (error) {
+    console.error(error);
+    showToast("تعذر فتح الصورة، جرّب صورة أخرى");
+  }
+}
+
+/* أحداث الرفع */
+els.input.addEventListener("change", (e) => {
+  loadFile(e.target.files[0]);
+});
+
+els.dropzone.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    els.input.click();
+  }
+});
+
+["dragenter", "dragover"].forEach((type) => {
+  els.dropzone.addEventListener(type, (e) => {
+    e.preventDefault();
+    els.dropzone.classList.add("over");
+  });
+});
+
+["dragleave", "drop"].forEach((type) => {
+  els.dropzone.addEventListener(type, (e) => {
+    e.preventDefault();
+    els.dropzone.classList.remove("over");
+  });
+});
+
+els.dropzone.addEventListener("drop", (e) => {
+  loadFile(e.dataTransfer.files[0]);
+});
+
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", (e) => e.preventDefault());
+
+/* الحجم */
+els.sizeRange.addEventListener("input", (e) => {
+  state.size = Number(e.target.value);
+  els.sizeValue.textContent = state.size + "%";
+  render();
+});
+
+/* المواضع الجاهزة */
+els.presets.forEach((button) => {
+  button.addEventListener("click", () => {
+    state.pos = button.dataset.pos;
+    state.move = false;
+    updateControls();
+    render();
+  });
+});
+
+/* زر التحريك */
+els.moveButton.addEventListener("click", () => {
+  if (state.move) {
+    state.move = false;
+  } else {
+    freezeToFree();
+    state.move = true;
+    showToast("اسحب الشعار إلى المكان الذي تريده");
+  }
+  updateControls();
+  render();
+});
+
+/* السحب على الصورة */
+els.canvas.addEventListener("pointerdown", (e) => {
+  if (!state.move || !state.image) return;
+  dragging = true;
+  els.canvas.setPointerCapture(e.pointerId);
+  moveLogoTo(e);
+});
+
+els.canvas.addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  moveLogoTo(e);
+});
+
+function endDrag(e) {
+  if (!dragging) return;
+  dragging = false;
+  if (els.canvas.hasPointerCapture(e.pointerId)) {
+    els.canvas.releasePointerCapture(e.pointerId);
+  }
+}
+els.canvas.addEventListener("pointerup", endDrag);
+els.canvas.addEventListener("pointercancel", endDrag);
+
+/* التحميل */
+els.download.addEventListener("click", () => {
+  if (!state.image) return;
+
+  els.canvas.toBlob((blob) => {
+    if (!blob) {
+      showToast("تعذر إنشاء الصورة");
+      return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = state.name + "-with-logo.png";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast("تم تجهيز الصورة للتحميل");
+  }, "image/png");
+});
+
+/* صورة جديدة */
+els.reset.addEventListener("click", () => {
+  state.image = null;
+  state.pos = "bl";
+  state.move = false;
+  els.input.value = "";
+  els.canvas.width = 0;
+  els.canvas.height = 0;
+  updateControls();
+  els.editor.hidden = true;
+  els.picker.hidden = false;
+});
+
+/* حالة الاتصال */
+window.addEventListener("offline", () => {
+  showToast("أنت غير متصل، والتطبيق يعمل من الذاكرة", 4000);
+});
+window.addEventListener("online", () => {
+  showToast("عاد الاتصال بالإنترنت");
+});
+
+/* Service Worker */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch((error) => {
+      console.error("Service Worker Error:", error);
+    });
+  });
+}
+</script>
+</body>
+</html>

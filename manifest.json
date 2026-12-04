@@ -1,0 +1,21 @@
+{
+  "name": "إضافة الشعار",
+  "short_name": "الشعار",
+  "description": "أضف الشعار إلى صورك بنقرة واحدة واحفظها بجودتها الأصلية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f0d0a",
+  "theme_color": "#0f0d0a",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
